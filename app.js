@@ -1,139 +1,39 @@
-import { FFmpeg } from "https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js";
-import { fetchFile, toBlobURL } from "https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/esm/index.js";
-
-const $ = (id) => document.getElementById(id);
-const video = $("preview");
-let sourceFile = null, sourceUrl = null, ffmpeg = null, ffmpegReady = false;
-let trimStart = 0, trimEnd = 0, toastTimer;
-
-function toast(message) {
-  const el = $("toast"); el.textContent = message; el.classList.add("show");
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
-}
-function fmt(seconds) {
-  if (!Number.isFinite(seconds)) return "00:00.0";
-  const m = Math.floor(seconds / 60), s = seconds % 60;
-  return `${String(m).padStart(2,"0")}:${s.toFixed(1).padStart(4,"0")}`;
-}
-function updateTime() {
-  $("timeLabel").textContent = `${fmt(video.currentTime)} / ${fmt(video.duration || 0)}`;
-  $("seekBar").value = video.duration ? Math.round(video.currentTime / video.duration * 1000) : 0;
-}
-function loadVideo(file) {
-  if (!file || !file.type.startsWith("video/")) return toast("Vui lòng chọn một tệp video hợp lệ.");
-  if (sourceUrl) URL.revokeObjectURL(sourceUrl);
-  sourceFile = file; sourceUrl = URL.createObjectURL(file);
-  video.src = sourceUrl; video.style.display = "block"; $("emptyState").style.display = "none";
-  $("fileName").textContent = file.name; $("formatInfo").textContent = file.type || "Video";
-  $("previewStatus").textContent = "Đã tải video"; $("videoTrack").classList.add("has-clip");
-  $("videoTrack").innerHTML = `<span>${escapeHtml(file.name)}</span>`;
-  video.onloadedmetadata = () => {
-    trimStart = 0; trimEnd = video.duration;
-    $("trimStart").value = "0"; $("trimEnd").value = video.duration.toFixed(1);
-    $("durationInfo").textContent = fmt(video.duration);
-    $("clipInfo").textContent = `${fmt(video.duration)} • ${Math.round(video.videoWidth)}×${Math.round(video.videoHeight)}`;
-    updateTime();
-  };
-  toast("Đã nhập video thành công.");
-}
-function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-
-$("openFileBtn").onclick = () => $("videoInput").click();
-$("videoInput").onchange = e => loadVideo(e.target.files[0]);
-$("playBtn").onclick = async () => {
-  if (!sourceFile) return toast("Hãy nhập video trước.");
-  if (video.paused) { try { await video.play(); $("playBtn").textContent = "Ⅱ"; } catch { toast("Trình duyệt không thể phát video này."); } }
-  else { video.pause(); $("playBtn").textContent = "▶"; }
-};
-video.onpause = () => $("playBtn").textContent = "▶";
-video.onplay = () => $("playBtn").textContent = "Ⅱ";
-video.ontimeupdate = updateTime;
-video.onended = () => $("playBtn").textContent = "▶";
-$("seekBar").oninput = e => { if(video.duration) video.currentTime = Number(e.target.value)/1000*video.duration; };
-$("muteBtn").onclick = () => { video.muted = !video.muted; $("muteBtn").textContent = video.muted ? "×" : "♫"; };
-$("applyTrimBtn").onclick = () => {
-  if (!sourceFile) return toast("Hãy nhập video trước.");
-  const start = Number($("trimStart").value), end = Number($("trimEnd").value);
-  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > video.duration || start >= end) return toast("Điểm cắt không hợp lệ.");
-  trimStart = start; trimEnd = end; video.currentTime = start;
-  $("clipInfo").textContent = `${fmt(start)} → ${fmt(end)} (${fmt(end-start)})`;
-  toast("Đã cập nhật khoảng cắt.");
-};
-
-function applyPreviewFilters() {
-  const b=$("brightness").value, c=$("contrast").value, s=$("saturate").value;
-  video.style.filter = `brightness(${b}%) contrast(${c}%) saturate(${s}%)`;
-  $("brightnessVal").textContent=b+"%"; $("contrastVal").textContent=c+"%"; $("saturateVal").textContent=s+"%";
-}
-["brightness","contrast","saturate"].forEach(id => $(id).oninput=applyPreviewFilters);
-$("resetColorBtn").onclick=()=>{["brightness","contrast","saturate"].forEach(id=>$(id).value=100);applyPreviewFilters();};
-$("volume").oninput=()=>{video.volume=Number($("volume").value)/100;$("volumeVal").textContent=$("volume").value+"%";};
-$("speedSelect").onchange=()=>{video.playbackRate=Number($("speedSelect").value);};
-function updateText(){
-  const text=$("captionInput").value;
-  $("textOverlay").textContent=text; $("textOverlay").style.color=$("captionColor").value;
-  $("textOverlay").style.fontSize=$("captionSize").value+"px";
-  $("textTrackLabel").textContent=text ? text.slice(0,45) : "Chưa có lớp chữ";
-}
-$("applyTextBtn").onclick=()=>{updateText();toast("Đã cập nhật chữ xem trước.");};
-$("clearTextBtn").onclick=()=>{$("captionInput").value="";updateText();};
-$("captionColor").oninput=updateText; $("captionSize").oninput=updateText;
-
-document.querySelectorAll(".tool").forEach(btn=>btn.onclick=()=>{
-  document.querySelectorAll(".tool").forEach(x=>x.classList.remove("active"));btn.classList.add("active");
-  document.querySelectorAll(".property-section").forEach(x=>x.classList.add("hidden"));
-  $("panel-"+btn.dataset.panel).classList.remove("hidden");
-});
-
-async function getFFmpeg() {
-  if (ffmpegReady) return ffmpeg;
-  $("exportMessage").textContent = "Đang tải bộ xử lý video lần đầu...";
-  ffmpeg = new FFmpeg();
-  ffmpeg.on("progress", ({progress}) => $("progressBar").style.width = `${Math.max(0,Math.min(100,progress*100))}%`);
-  ffmpeg.on("log", ({message}) => console.debug("[FFmpeg]",message));
-  const base = "https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.6/dist/umd";
-  await ffmpeg.load({
-    coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, "text/javascript"),
-    wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, "application/wasm")
-  });
-  ffmpegReady = true; return ffmpeg;
-}
-$("exportBtn").onclick=async()=>{
-  if(!sourceFile) return toast("Hãy nhập video trước khi xuất.");
-  $("exportModal").classList.remove("hidden"); $("downloadLink").classList.add("hidden");
-  $("progressBar").style.width="0%"; $("exportMessage").textContent="Đang chuẩn bị bộ xử lý...";
-  $("exportHint").textContent="Giữ trang mở trong khi xuất. Nên thử video ngắn trước.";
-  try {
-    const engine=await getFFmpeg();
-    $("exportMessage").textContent="Đang xử lý video...";
-    const inputName="input-video";
-    const outputName="binh-video-studio.mp4";
-    await engine.writeFile(inputName,await fetchFile(sourceFile));
-    const start=Math.max(0,trimStart), duration=Math.max(0.1,trimEnd-trimStart);
-    const rate=Number($("speedSelect").value);
-    const atempo = rate < 0.5 ? "0.5" : rate > 2 ? "2" : String(rate);
-    const vol = Number($("volume").value)/100;
-    const args=["-ss",String(start),"-i",inputName,"-t",String(duration),"-vf",`setpts=PTS/${rate}`,"-af",`atempo=${atempo},volume=${vol}`,"-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-c:a","aac","-movflags","+faststart",outputName];
-    await engine.exec(args);
-    const data=await engine.readFile(outputName);
-    const blob=new Blob([data.buffer],{type:"video/mp4"});
-    const url=URL.createObjectURL(blob);
-    const link=$("downloadLink");link.href=url;link.classList.remove("hidden");
-    $("exportMessage").textContent="Xuất video hoàn tất!";
-    $("exportHint").textContent="Lưu tệp về thiết bị. Nếu trình duyệt báo thiếu bộ nhớ, hãy thử clip ngắn hơn.";
-    $("progressBar").style.width="100%";
-    toast("Đã xuất video MP4.");
-    await engine.deleteFile(inputName); await engine.deleteFile(outputName);
-  } catch(err) {
-    console.error(err);
-    $("exportMessage").textContent="Không thể xuất video trên trình duyệt này.";
-    $("exportHint").textContent="Có thể thiết bị thiếu bộ nhớ hoặc trình duyệt không hỗ trợ WebAssembly Worker. Hãy thử video ngắn hơn hoặc dùng Safari/Chrome phiên bản mới.";
-    toast("Lỗi xuất video. Xem hướng dẫn khắc phục trong README.");
-  }
-};
-$("closeModal").onclick=()=>$("exportModal").classList.add("hidden");
-$("exportModal").addEventListener("click",e=>{if(e.target===$("exportModal"))$("exportModal").classList.add("hidden");});
-
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
-}
+const $=id=>document.getElementById(id);
+const state={assets:[],visual:[],texts:[],audios:[],selected:null,playing:false,clock:0,timer:null,urls:[]};
+const fmt=n=>{n=Math.max(0,n||0);return `${String(Math.floor(n/60)).padStart(2,"0")}:${(n%60).toFixed(1).padStart(4,"0")}`};
+const toast=m=>{const t=$("toast");t.textContent=m;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2300)};
+const duration=arr=>arr.reduce((s,x)=>s+(x.duration||0),0);
+function assetFrom(file){const url=URL.createObjectURL(file);state.urls.push(url);return {id:crypto.randomUUID(),file,url,name:file.name,type:file.type.startsWith("video/")?"video":"image",duration:file.type.startsWith("video/")?0:5};}
+function renderAssets(){const box=$("assetList");box.innerHTML="";if(!state.assets.length){box.innerHTML='<p class="muted">Chưa có media. Nhấn “Thêm media”.</p>';return;}state.assets.forEach(a=>{const b=document.createElement("button");b.className="asset";b.innerHTML=`<span>${a.type==="video"?"🎬":"🖼️"}</span><b></b>`;b.querySelector("b").textContent=a.name;b.onclick=()=>addVisual(a);box.append(b);});}
+function addVisual(a){const clip={id:crypto.randomUUID(),asset:a,duration:a.duration||5,volume:100,brightness:100,contrast:100,saturate:100,effect:"none"};state.visual.push(clip);if(a.type==="video"){const v=document.createElement("video");v.preload="metadata";v.src=a.url;v.onloadedmetadata=()=>{a.duration=v.duration||5;clip.duration=a.duration;render();};}render();select(clip.id);toast("Đã thêm clip vào timeline.");}
+function addAudioFile(file){const url=URL.createObjectURL(file);state.urls.push(url);state.audios.push({id:crypto.randomUUID(),file,url,name:file.name,duration:30,volume:100});const a=new Audio(url);a.onloadedmetadata=()=>{const c=state.audios.find(x=>x.url===url);if(c){c.duration=a.duration||30;render();}};render();toast("Đã thêm lớp âm thanh.");}
+function render(){renderAssets();renderTracks();const total=duration(state.visual);$("totalTime").textContent=fmt(total);$("projectTime").textContent=`${fmt(state.clock)} / ${fmt(total)}`;$("scrub").max=1000;$("scrub").value=total?state.clock/total*1000:0;$("currentTime").textContent=fmt(state.clock);$("ruler").innerHTML=[0,5,10,15,20,25].map(n=>`<span>${fmt(n)}</span>`).join("");}
+function renderTracks(){const fill=(id,arr,cls)=>{const lane=$(id);lane.innerHTML="";arr.forEach(c=>{const el=document.createElement("div");el.className=`clip ${cls} ${c.id===state.selected?"selected":""}`;el.textContent=c.name||c.asset?.name||c.text||"Clip";el.title=el.textContent;el.draggable=cls==="visual";el.onclick=()=>select(c.id);if(el.draggable){el.ondragstart=e=>e.dataTransfer.setData("text/plain",c.id);el.ondragover=e=>e.preventDefault();el.ondrop=e=>{e.preventDefault();const from=e.dataTransfer.getData("text/plain");const i=state.visual.findIndex(x=>x.id===from),j=state.visual.findIndex(x=>x.id===c.id);if(i>=0&&j>=0){const [m]=state.visual.splice(i,1);state.visual.splice(j,0,m);render();}};}lane.append(el);});};fill("visualTrack",state.visual,"visual");fill("textTrack",state.texts,"text");fill("audioTrack",state.audios,"audio");}
+function select(id){state.selected=id;const c=find(id);$("emptyProps").classList.toggle("hidden",!!c);$("clipProps").classList.toggle("hidden",!c);$("selectionInfo").textContent=c?(c.name||c.asset?.name||c.text||"Đã chọn"):"Chưa chọn clip";if(c){$("clipName").value=c.name||c.asset?.name||"";$("clipDuration").value=c.duration||0;$("clipVolume").value=c.volume??100;$("clipText").value=c.text||"";$("textColor").value=c.color||"#ffffff";$("textSize").value=c.size||32;}renderTracks();previewAt(state.clock);}
+function find(id){return [...state.visual,...state.texts,...state.audios].find(x=>x.id===id);}
+function previewAt(t){const total=duration(state.visual);let acc=0,active=null,local=0;for(const c of state.visual){if(t>=acc&&t<acc+c.duration){active=c;local=t-acc;break;}acc+=c.duration;}const v=$("videoPreview"),img=$("imagePreview");if(!active){v.pause();v.style.display="none";img.style.display="none";$("stageEmpty").style.display="block";$("previewCaption").textContent="";return;}$("stageEmpty").style.display="none";const a=active.asset;const filter=`brightness(${active.brightness||100}%) contrast(${active.contrast||100}%) saturate(${active.saturate||100}%) ${active.effect&&active.effect!=="none"?active.effect:""}`;if(a.type==="video"){img.style.display="none";v.style.display="block";if(v.src!==a.url){v.src=a.url;v.load();}v.style.filter=filter;try{if(Math.abs(v.currentTime-local)>.5)v.currentTime=local;if(state.playing)v.play().catch(()=>{});else v.pause();}catch{}}else{v.pause();v.style.display="none";img.src=a.url;img.style.display="block";img.style.filter=filter;}const text=state.texts.find(x=>t>=x.start&&t<x.start+x.duration);$("previewCaption").textContent=text?.text||"";if(text){$("previewCaption").style.color=text.color||"#fff";$("previewCaption").style.fontSize=(text.size||32)+"px";}}
+function tick(){if(!state.playing)return;state.clock+=.05;if(state.clock>=duration(state.visual)){state.clock=0;state.playing=false;$("play").textContent="▶";}previewAt(state.clock);render();}
+$("play").onclick=()=>{if(!state.visual.length)return toast("Thêm video hoặc ảnh trước.");state.playing=!state.playing;$("play").textContent=state.playing?"Ⅱ":"▶";if(state.playing){clearInterval(state.timer);state.timer=setInterval(tick,50);}else clearInterval(state.timer);previewAt(state.clock);};
+$("stop").onclick=()=>{state.playing=false;clearInterval(state.timer);state.clock=0;$("play").textContent="▶";previewAt(0);render();};
+$("scrub").oninput=e=>{state.clock=Number(e.target.value)/1000*duration(state.visual);previewAt(state.clock);render();};
+$("addMedia").onclick=()=>$("mediaInput").click();$("mediaInput").onchange=e=>{[...e.target.files].forEach(f=>{if(f.type.startsWith("video/")||f.type.startsWith("image/")){const a=assetFrom(f);state.assets.push(a);addVisual(a);}});e.target.value="";};
+$("addAudio").onclick=()=>$("audioInput").click();$("audioInput").onchange=e=>{[...e.target.files].forEach(addAudioFile);e.target.value="";};
+$("addText").onclick=()=>{const text=$("newText").value.trim();if(!text)return toast("Nhập nội dung chữ trước.");const c={id:crypto.randomUUID(),name:"Lớp chữ",text,start:state.clock,duration:Math.max(2,duration(state.visual)-state.clock),color:"#ffffff",size:32};state.texts.push(c);render();select(c.id);toast("Đã thêm lớp chữ.");};
+$("split").onclick=()=>{let acc=0;const i=state.visual.findIndex(c=>{const yes=state.clock>acc+.1&&state.clock<acc+c.duration-.1;acc+=c.duration;return yes;});if(i<0)return toast("Đưa đầu phát vào giữa một clip để chia.");const c=state.visual[i],before=state.clock-(acc-c.duration),after=c.duration-before;const clone={...c,id:crypto.randomUUID(),duration:after};c.duration=before;state.visual.splice(i+1,0,clone);render();toast("Đã chia clip thành hai đoạn.");};
+$("duplicate").onclick=()=>{const c=find(state.selected);if(!c)return toast("Chọn clip cần nhân bản.");const copy={...c,id:crypto.randomUUID()};if(state.visual.includes(c))state.visual.splice(state.visual.indexOf(c)+1,0,copy);else if(state.texts.includes(c))state.texts.push(copy);else state.audios.push(copy);render();select(copy.id);};
+$("delete").onclick=()=>{if(!state.selected)return toast("Chọn clip cần xóa.");for(const arr of [state.visual,state.texts,state.audios]){const i=arr.findIndex(c=>c.id===state.selected);if(i>=0)arr.splice(i,1);}state.selected=null;render();select(null);};
+$("clipName").onchange=e=>{const c=find(state.selected);if(c)c.name=e.target.value;renderTracks();};
+$("clipDuration").onchange=e=>{const c=find(state.selected);if(c&&Number(e.target.value)>.1){c.duration=Number(e.target.value);render();}};
+$("clipVolume").oninput=e=>{const c=find(state.selected);if(c)c.volume=Number(e.target.value);};
+$("clipText").oninput=e=>{const c=find(state.selected);if(c&&"text"in c){c.text=e.target.value;previewAt(state.clock);renderTracks();}};
+$("textColor").oninput=e=>{const c=find(state.selected);if(c&&"text"in c){c.color=e.target.value;previewAt(state.clock);}};
+$("textSize").oninput=e=>{const c=find(state.selected);if(c&&"text"in c){c.size=Number(e.target.value);previewAt(state.clock);}};
+function applyAdjust(){const c=find(state.selected);if(!c||!c.asset)return toast("Chọn clip video hoặc ảnh.");c.brightness=Number($("bright").value);c.contrast=Number($("cont").value);c.saturate=Number($("sat").value);$("bOut").textContent=c.brightness+"%";$("cOut").textContent=c.contrast+"%";$("sOut").textContent=c.saturate+"%";previewAt(state.clock);}
+["bright","cont","sat"].forEach(id=>$(id).oninput=applyAdjust);
+$("resetAdjust").onclick=()=>{["bright","cont","sat"].forEach(id=>$(id).value=100);applyAdjust();};
+document.querySelectorAll(".effect").forEach(b=>b.onclick=()=>{const c=find(state.selected);if(!c||!c.asset)return toast("Chọn clip video hoặc ảnh.");c.effect=b.dataset.effect;previewAt(state.clock);});
+document.querySelectorAll(".nav").forEach(b=>b.onclick=()=>{document.querySelectorAll(".nav").forEach(x=>x.classList.remove("active"));b.classList.add("active");document.querySelectorAll(".tab").forEach(x=>x.classList.add("hidden"));$("tab-"+b.dataset.tab).classList.remove("hidden");});
+$("closeExport").onclick=()=>$("exportModal").classList.add("hidden");
+$("exportBtn").onclick=async()=>{if(!state.visual.length)return toast("Timeline chưa có video/ảnh.");$("exportModal").classList.remove("hidden");$("exportStatus").textContent="Đang dựng bản xem trước để xuất...";$("progress").style.width="0%";$("download").classList.add("hidden");try{await exportTimeline();}catch(err){console.error(err);$("exportStatus").textContent="Trình duyệt không hỗ trợ xuất video trên thiết bị này. Hãy thử Chrome/Safari mới nhất và video ngắn hơn.";toast("Xuất video chưa thành công.");}};
+async function exportTimeline(){const canvas=document.createElement("canvas");canvas.width=1280;canvas.height=720;const ctx=canvas.getContext("2d");const stream=canvas.captureStream(30);const mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";const rec=new MediaRecorder(stream,{mimeType:mime});const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};const done=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=rej;});rec.start();const total=duration(state.visual),fps=30,dt=1/fps;let t=0;while(t<total){let acc=0,clip=null,local=0;for(const c of state.visual){if(t>=acc&&t<acc+c.duration){clip=c;local=t-acc;break;}acc+=c.duration;}ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);if(clip){const asset=clip.asset;let source;if(asset.type==="video"){const vid=document.createElement("video");vid.src=asset.url;vid.muted=true;vid.playsInline=true;await new Promise(resolve=>{vid.onloadedmetadata=resolve;vid.onerror=resolve;});vid.currentTime=Math.min(local,Math.max(0,(vid.duration||1)-.05));await new Promise(resolve=>{vid.onseeked=resolve;setTimeout(resolve,250);});source=vid;}else{const im=new Image();im.src=asset.url;await new Promise(resolve=>{im.onload=resolve;im.onerror=resolve;});source=im;}if(source){ctx.filter=`brightness(${clip.brightness||100}%) contrast(${clip.contrast||100}%) saturate(${clip.saturate||100}%)`;const sw=source.videoWidth||source.naturalWidth||1280,sh=source.videoHeight||source.naturalHeight||720,scale=Math.min(1280/sw,720/sh),w=sw*scale,h=sh*scale;ctx.drawImage(source,(1280-w)/2,(720-h)/2,w,h);ctx.filter="none";}const text=state.texts.find(x=>t>=x.start&&t<x.start+x.duration);if(text){ctx.font=`bold ${text.size*1.5}px system-ui`;ctx.textAlign="center";ctx.fillStyle=text.color||"#fff";ctx.shadowColor="#000";ctx.shadowBlur=5;ctx.fillText(text.text,640,650,1150);ctx.shadowBlur=0;}}await new Promise(r=>setTimeout(r,dt*1000));t+=dt;$("progress").style.width=Math.round(t/total*100)+"%";}rec.stop();await done;const blob=new Blob(chunks,{type:"video/webm"});const url=URL.createObjectURL(blob);$("download").href=url;$("download").classList.remove("hidden");$("exportStatus").textContent="Đã tạo video WebM. Nhấn Tải video để lưu.";stream.getTracks().forEach(x=>x.stop());}
+render();
