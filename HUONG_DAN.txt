@@ -1,0 +1,4 @@
+1) GitHub: thay thế app.js bằng app.js trong gói này.
+2) Mở style.css, dán toàn bộ nội dung style-mobile-fix.css vào CUỐI file style.css rồi Commit.
+3) Không thay index.html, manifest.webmanifest hoặc sw.js.
+Lưu ý: bản sửa này khôi phục nhập media và bố cục responsive; xuất video vẫn cần triển khai bộ render tương thích iPad riêng.

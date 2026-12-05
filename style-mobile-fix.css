@@ -1,0 +1,40 @@
+
+/* Responsive layout correction for iPad and phones */
+html,body{min-height:100%;width:100%;overflow-x:hidden}
+button,input,textarea{font:inherit}
+button{cursor:pointer;touch-action:manipulation}
+.topbar{gap:12px;min-height:68px;height:auto;flex-wrap:wrap;padding:10px 14px}
+.actions{flex-wrap:wrap}
+.app{align-items:start}
+.left{min-width:0}
+.center{min-width:0}
+.stage{min-height:180px}
+.stage video,.stage img{object-fit:contain}
+.lane{touch-action:pan-x; -webkit-overflow-scrolling:touch}
+.clip{flex:0 0 130px;min-height:36px}
+input[type=file]{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;overflow:hidden!important;pointer-events:none}
+@media(max-width:760px){
+ .topbar{position:relative;align-items:center}
+ .brand{flex:1;min-width:160px}
+ .actions{width:100%;display:grid;grid-template-columns:1fr 1fr}
+ .actions .btn{min-height:42px;font-size:13px}
+ .app{display:flex;flex-direction:column;padding:10px;gap:10px}
+ .left,.center,.right{width:100%}
+ .left{display:block}
+ .side-title{display:block}
+ .left .nav{display:inline-flex;width:auto;margin:3px;padding:10px 12px;font-size:12px;white-space:nowrap}
+ .left .tab{display:block}
+ .left .tab.hidden{display:none}
+ .stage{aspect-ratio:16/9;max-height:none;min-height:190px}
+ .card{padding:12px}
+ .section-head{align-items:flex-start;flex-wrap:wrap}
+ .timeline-actions{max-width:none}
+ .mini{font-size:11px;padding:9px}
+ .track{grid-template-columns:78px minmax(0,1fr)}
+ .ruler{margin-left:84px}
+ .right{display:block}
+}
+@media(min-width:761px) and (max-width:1050px){
+ .app{grid-template-columns:180px minmax(0,1fr)}
+ .right{grid-column:1/-1}
+}
