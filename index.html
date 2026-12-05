@@ -1,59 +1,165 @@
 <!doctype html>
-<html lang="vi"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111318"><link rel="manifest" href="./manifest.webmanifest">
-<link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./style-mobile-fix.css"><title>BÌNH VIDEO STUDIO AI 2.0</title>
-</head><body>
-<header class="topbar">
- <div class="brand"><span class="brand-mark">B</span><div><b>BÌNH VIDEO STUDIO AI</b><small>PRO VIDEO EDITOR • V2.0</small></div></div>
- <div class="actions"><button id="addMedia" class="btn secondary">＋ Thêm media</button><button id="exportBtn" class="btn primary">Xuất video</button><input id="mediaInput" type="file" accept="video/*,image/*" multiple hidden><input id="audioInput" type="file" accept="audio/*" multiple hidden></div>
-</header>
-<main class="app">
- <aside class="left">
-  <div class="side-title">THƯ VIỆN</div>
-  <button class="nav active" data-tab="media">▣ Media</button><button class="nav" data-tab="text">T Văn bản</button><button class="nav" data-tab="audio">♫ Âm thanh</button><button class="nav" data-tab="adjust">☼ Điều chỉnh</button><button class="nav" data-tab="effects">✦ Hiệu ứng</button>
-  <div id="tab-media" class="tab"><div class="side-title sub">TỆP DỰ ÁN</div><div id="assetList" class="asset-list"><p class="muted">Chưa có media. Nhấn “Thêm media”.</p></div></div>
-  <div id="tab-text" class="tab hidden"><div class="side-title sub">THÊM CHỮ</div><textarea id="newText" rows="3" placeholder="Nhập tiêu đề / phụ đề"></textarea><button id="addText" class="btn primary wide">＋ Thêm lớp chữ</button></div>
-  <div id="tab-audio" class="tab hidden"><div class="side-title sub">NHẠC / ÂM THANH</div><button id="addAudio" class="btn secondary wide">＋ Thêm âm thanh</button><p class="muted">Âm thanh được thêm thành lớp riêng trên timeline.</p></div>
-  <div id="tab-adjust" class="tab hidden"><div class="side-title sub">MÀU SẮC CLIP ĐANG CHỌN</div>
-   <div class="control"><label>Độ sáng <output id="bOut">100%</output></label><input id="bright" type="range" min="50" max="150" value="100"></div>
-   <div class="control"><label>Tương phản <output id="cOut">100%</output></label><input id="cont" type="range" min="50" max="150" value="100"></div>
-   <div class="control"><label>Bão hòa <output id="sOut">100%</output></label><input id="sat" type="range" min="0" max="200" value="100"></div>
-   <button id="resetAdjust" class="btn secondary wide">Đặt lại</button>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d14">
+  <title>BÌNH STUDIO PRO</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="BÌNH STUDIO PRO">
+        <span class="brand-mark">B</span>
+        <span><strong>BÌNH STUDIO PRO</strong><small>CREATIVE VIDEO WORKSPACE</small></span>
+      </a>
+      <div class="project-name"><span class="live-dot"></span><span id="projectName">Dự án chưa đặt tên</span></div>
+      <div class="top-actions">
+        <button class="btn btn-ghost" id="newProjectBtn">Dự án mới</button>
+        <button class="btn btn-primary" id="exportBtn"><span>⇧</span> Xuất video</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <aside class="tool-rail" aria-label="Công cụ">
+        <button class="rail-btn active" data-panel="mediaPanel" title="Phương tiện"><span>▣</span><small>Media</small></button>
+        <button class="rail-btn" data-panel="textPanel" title="Văn bản"><span>T</span><small>Chữ</small></button>
+        <button class="rail-btn" data-panel="audioPanel" title="Âm thanh"><span>♫</span><small>Audio</small></button>
+        <button class="rail-btn" data-panel="adjustPanel" title="Điều chỉnh"><span>☼</span><small>Màu</small></button>
+        <button class="rail-btn" data-panel="effectsPanel" title="Hiệu ứng"><span>✧</span><small>Hiệu ứng</small></button>
+      </aside>
+
+      <aside class="asset-panel">
+        <section class="tool-panel active" id="mediaPanel">
+          <div class="panel-heading"><div><p class="eyebrow">THƯ VIỆN DỰ ÁN</p><h2>Phương tiện</h2></div><span class="count-pill" id="assetCount">0</span></div>
+          <label class="upload-zone" for="mediaInput">
+            <span class="upload-icon">＋</span><strong>Nhập media</strong>
+            <small>Video, hình ảnh hoặc âm thanh</small>
+            <span class="upload-hint">Chọn tệp từ thiết bị</span>
+          </label>
+          <input id="mediaInput" type="file" accept="video/*,image/*,audio/*" multiple hidden>
+          <div class="asset-list" id="assetList"><div class="empty-state">Chưa có tệp nào.<br>Hãy nhập media để bắt đầu.</div></div>
+          <div class="panel-note">Tệp được xử lý ngay trên trình duyệt của bạn.</div>
+        </section>
+
+        <section class="tool-panel" id="textPanel">
+          <div class="panel-heading"><div><p class="eyebrow">THIẾT KẾ</p><h2>Văn bản</h2></div></div>
+          <label class="field-label" for="textContent">Nội dung chữ</label>
+          <textarea id="textContent" rows="3" placeholder="Nhập tiêu đề hoặc phụ đề..."></textarea>
+          <label class="field-label" for="textSize">Kích thước chữ <output id="textSizeOut">36</output></label>
+          <input id="textSize" type="range" min="18" max="72" value="36">
+          <label class="field-label" for="textColor">Màu chữ</label>
+          <input id="textColor" type="color" value="#ffffff">
+          <button class="btn btn-primary btn-wide" id="addTextBtn">＋ Thêm lớp chữ</button>
+          <p class="help-text">Lớp chữ sẽ hiển thị trên khung xem trước và được ghi vào video khi xuất.</p>
+        </section>
+
+        <section class="tool-panel" id="audioPanel">
+          <div class="panel-heading"><div><p class="eyebrow">ÂM THANH</p><h2>Âm lượng</h2></div></div>
+          <label class="field-label" for="volumeControl">Âm lượng clip <output id="volumeOut">100%</output></label>
+          <input id="volumeControl" type="range" min="0" max="100" value="100">
+          <p class="help-text">Để thêm nhạc nền, chọn Nhập media và tải tệp âm thanh. Bản dựng hiện tại hỗ trợ nghe thử và quản lý tệp âm thanh trong thư viện.</p>
+        </section>
+
+        <section class="tool-panel" id="adjustPanel">
+          <div class="panel-heading"><div><p class="eyebrow">HÌNH ẢNH</p><h2>Điều chỉnh màu</h2></div></div>
+          <label class="field-label" for="brightness">Độ sáng <output id="brightnessOut">100%</output></label>
+          <input id="brightness" type="range" min="50" max="150" value="100">
+          <label class="field-label" for="contrast">Tương phản <output id="contrastOut">100%</output></label>
+          <input id="contrast" type="range" min="50" max="150" value="100">
+          <label class="field-label" for="saturation">Bão hòa <output id="saturationOut">100%</output></label>
+          <input id="saturation" type="range" min="0" max="200" value="100">
+          <button class="btn btn-secondary btn-wide" id="resetAdjustBtn">Đặt lại màu</button>
+        </section>
+
+        <section class="tool-panel" id="effectsPanel">
+          <div class="panel-heading"><div><p class="eyebrow">PHONG CÁCH</p><h2>Bộ lọc nhanh</h2></div></div>
+          <div class="filter-grid">
+            <button class="filter-card selected" data-filter="none"><span class="filter-preview normal"></span><b>Gốc</b></button>
+            <button class="filter-card" data-filter="cinema"><span class="filter-preview cinema"></span><b>Cinematic</b></button>
+            <button class="filter-card" data-filter="mono"><span class="filter-preview mono"></span><b>Đen trắng</b></button>
+            <button class="filter-card" data-filter="warm"><span class="filter-preview warm"></span><b>Ấm áp</b></button>
+          </div>
+          <p class="help-text">Bộ lọc áp dụng cho clip đang chọn.</p>
+        </section>
+      </aside>
+
+      <section class="editor-area">
+        <div class="preview-toolbar">
+          <div><p class="eyebrow">MÀN HÌNH BIÊN TẬP</p><strong>Xem trước</strong></div>
+          <div class="preview-options">
+            <select id="ratioSelect" aria-label="Tỷ lệ khung hình">
+              <option value="16:9">16:9 Ngang</option><option value="9:16">9:16 Dọc</option><option value="1:1">1:1 Vuông</option>
+            </select>
+            <button class="icon-btn" id="fitBtn" title="Vừa khung">⛶</button>
+          </div>
+        </div>
+        <div class="preview-stage-wrap">
+          <div class="preview-stage ratio-16-9" id="previewStage">
+            <video id="videoPreview" playsinline></video>
+            <img id="imagePreview" alt="Xem trước hình ảnh">
+            <div class="preview-placeholder" id="previewPlaceholder"><span>▶</span><strong>Không gian sáng tạo của bạn</strong><small>Nhập video hoặc hình ảnh để bắt đầu chỉnh sửa</small></div>
+            <div class="text-overlay" id="textOverlay"></div>
+            <div class="stage-watermark">BÌNH STUDIO PRO</div>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="transport-left">
+            <button class="play-btn" id="playBtn" title="Phát / Tạm dừng">▶</button>
+            <button class="icon-btn" id="stopBtn" title="Dừng">■</button>
+            <span class="timecode" id="currentTime">00:00.0</span><span class="time-divider">/</span><span class="timecode muted" id="durationTime">00:00.0</span>
+          </div>
+          <input id="seekBar" type="range" min="0" max="1000" value="0" aria-label="Vị trí phát">
+          <span class="preview-status" id="previewStatus">Sẵn sàng</span>
+        </div>
+        <section class="timeline-panel">
+          <div class="timeline-header">
+            <div><p class="eyebrow">BIÊN TẬP ĐA LỚP</p><h3>Dòng thời gian</h3></div>
+            <div class="timeline-actions">
+              <button class="btn btn-secondary" id="splitBtn">✂ Chia tại đầu phát</button>
+              <button class="btn btn-secondary" id="duplicateBtn">Nhân bản</button>
+              <button class="btn btn-danger" id="deleteBtn">Xóa</button>
+            </div>
+          </div>
+          <div class="timeline-ruler"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span><span>00:25</span></div>
+          <div class="track-row"><div class="track-label"><span class="track-icon video-icon">▣</span>VIDEO / ẢNH</div><div class="track-content" id="videoTrack"><div class="track-empty">Nhập media để tạo clip trên timeline</div></div></div>
+          <div class="track-row"><div class="track-label"><span class="track-icon text-icon">T</span>VĂN BẢN</div><div class="track-content" id="textTrack"><div class="track-empty">Chưa có lớp chữ</div></div></div>
+          <div class="track-row"><div class="track-label"><span class="track-icon audio-icon">♫</span>ÂM THANH</div><div class="track-content" id="audioTrack"><div class="track-empty">Chưa có âm thanh</div></div></div>
+          <div class="timeline-footer"><span id="clipInfo">Chưa chọn clip</span><span>Kéo chọn clip để biên tập • Bản PRO đang phát triển</span></div>
+        </section>
+      </section>
+
+      <aside class="inspector">
+        <div class="inspector-heading"><p class="eyebrow">THUỘC TÍNH</p><h2>Chỉnh sửa clip</h2></div>
+        <div id="inspectorEmpty" class="inspector-empty"><span>◈</span><strong>Chưa chọn clip</strong><small>Chọn một clip trên timeline để xem các thuộc tính chỉnh sửa.</small></div>
+        <div id="clipInspector" class="clip-inspector hidden">
+          <div class="selected-file"><span class="file-icon">▣</span><div><b id="selectedName">Tên tệp</b><small id="selectedType">Video</small></div></div>
+          <label class="field-label" for="clipName">Tên clip</label><input id="clipName" type="text">
+          <label class="field-label" for="clipVolume">Âm lượng <output id="clipVolumeOut">100%</output></label><input id="clipVolume" type="range" min="0" max="100" value="100">
+          <label class="field-label" for="clipSpeed">Tốc độ</label>
+          <select id="clipSpeed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1× Bình thường</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+          <div class="trim-box"><p class="eyebrow">CẮT ĐẦU / CUỐI</p><label class="field-label" for="trimStart">Điểm bắt đầu <output id="trimStartOut">0.0s</output></label><input id="trimStart" type="range" min="0" max="1000" value="0"><label class="field-label" for="trimEnd">Điểm kết thúc <output id="trimEndOut">0.0s</output></label><input id="trimEnd" type="range" min="0" max="1000" value="1000"></div>
+          <button class="btn btn-secondary btn-wide" id="applyClipBtn">Áp dụng thuộc tính</button>
+        </div>
+        <div class="inspector-bottom"><span class="save-dot"></span> Tự động lưu trong phiên làm việc</div>
+      </aside>
+    </main>
+    <footer class="statusbar"><span>● BÌNH STUDIO PRO</span><span>Trình biên tập video trên trình duyệt</span><span id="deviceStatus">Thiết bị sẵn sàng</span></footer>
   </div>
-  <div id="tab-effects" class="tab hidden"><div class="side-title sub">HIỆU ỨNG CƠ BẢN</div><button class="effect" data-effect="none">Không hiệu ứng</button><button class="effect" data-effect="grayscale(1)">Đen trắng</button><button class="effect" data-effect="sepia(.8)">Sepia</button><button class="effect" data-effect="blur(1.5px)">Mờ nhẹ</button><p class="muted">Hiệu ứng áp dụng cho clip video/ảnh đang chọn.</p></div>
- </aside>
- <section class="center">
-  <section class="preview card">
-   <div class="section-head"><b>MÀN HÌNH XEM TRƯỚC</b><span id="projectTime">00:00 / 00:00</span></div>
-   <div class="stage" id="stage"><video id="videoPreview" playsinline></video><img id="imagePreview"><div id="previewCaption"></div><div id="stageEmpty">Thêm video hoặc ảnh để bắt đầu</div></div>
-   <div class="transport"><button id="play" class="round">▶</button><button id="stop" class="round">■</button><span id="currentTime">00:00.0</span><input id="scrub" type="range" min="0" max="1000" value="0"><span id="totalTime">00:00.0</span></div>
-  </section>
-  <section class="timeline card">
-   <div class="section-head"><b>TIMELINE ĐA LỚP</b><div class="timeline-actions"><button id="split" class="mini">✂ Chia tại đầu phát</button><button id="duplicate" class="mini">Nhân bản</button><button id="delete" class="mini danger">Xóa</button></div></div>
-   <div class="ruler" id="ruler"></div>
-   <div class="tracks">
-    <div class="track"><label>VIDEO / ẢNH</label><div id="visualTrack" class="lane"></div></div>
-    <div class="track"><label>VĂN BẢN</label><div id="textTrack" class="lane text-lane"></div></div>
-    <div class="track"><label>ÂM THANH</label><div id="audioTrack" class="lane audio-lane"></div></div>
-   </div>
-   <div class="timeline-foot"><span>Kéo clip để sắp xếp • Chọn clip để chỉnh sửa</span><span id="selectionInfo">Chưa chọn clip</span></div>
-  </section>
- </section>
- <aside class="right card">
-  <div class="section-head"><b>THUỘC TÍNH</b></div>
-  <div id="emptyProps" class="muted">Chọn một clip trên timeline để chỉnh sửa.</div>
-  <div id="clipProps" class="hidden">
-   <label class="field">Tên clip<input id="clipName"></label>
-   <label class="field">Thời lượng (giây)<input id="clipDuration" type="number" min=".2" step=".1"></label>
-   <label class="field">Âm lượng clip<input id="clipVolume" type="range" min="0" max="150" value="100"></label>
-   <label class="field">Nội dung chữ<textarea id="clipText" rows="3"></textarea></label>
-   <label class="field">Màu chữ<input id="textColor" type="color" value="#ffffff"></label>
-   <label class="field">Cỡ chữ<input id="textSize" type="range" min="14" max="64" value="32"></label>
-   <p class="muted">Thay đổi được lưu vào dự án hiện tại trên trang này.</p>
+
+  <div class="modal-backdrop hidden" id="exportModal">
+    <div class="modal">
+      <button class="modal-close" id="closeExportBtn">×</button>
+      <p class="eyebrow">KẾT XUẤT</p><h2>Xuất video</h2>
+      <p class="modal-copy">Xuất bản xem trước của clip đang chọn thành tệp WebM. Khả năng xuất phụ thuộc trình duyệt và thiết bị.</p>
+      <label class="field-label" for="exportQuality">Chất lượng</label>
+      <select id="exportQuality"><option value="720">HD 720p</option><option value="1080" selected>Full HD 1080p</option></select>
+      <div class="export-progress hidden" id="exportProgress"><div id="exportProgressBar"></div></div>
+      <p class="help-text" id="exportMessage">Chọn Xuất để bắt đầu.</p>
+      <button class="btn btn-primary btn-wide" id="startExportBtn">Bắt đầu xuất</button>
+    </div>
   </div>
- </aside>
-</main>
-<div id="toast" class="toast"></div>
-<div id="exportModal" class="modal hidden"><div class="modal-box"><button id="closeExport" class="close">×</button><h2>Xuất video</h2><p id="exportStatus">Đang chuẩn bị...</p><div class="progress"><div id="progress"></div></div><a id="download" class="btn primary wide hidden" download="binh-video-studio-v2.webm">Tải video</a><small>Xuất thử nghiệm bằng bộ ghi hình trình duyệt. Định dạng phụ thuộc khả năng hỗ trợ của Safari/Chrome.</small></div></div>
-<script type="module" src="./app.js"></script></body></html>
+  <script src="./app.js"></script>
+</body>
+</html>
